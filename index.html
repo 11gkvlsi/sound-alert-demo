@@ -204,12 +204,37 @@ const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart
 
 let TL = null, player = null, mode = "replay", es = null, prev = {}, hist = [], lastT = -1;
 
-// ---------- 이어폰 위치 (드래그로 맞추고 브라우저에 저장) ----------
-const POS_KEY = "stage_headset_pos_v2";
-let pos = JSON.parse(localStorage.getItem(POS_KEY) || '{"x":42.5,"y":45.5,"w":8.5}');
+// ---------- 이어폰 위치: 캐릭터 머리를 따라감 ----------
+// 영상 구간의 머리 위치(화면 %)를 몇 초 간격으로 재 둔 값. 사이 시각은 선형 보간.
+// 다른 영상이면 비워 두면 고정 위치로 동작.
+const HEAD_TRACK = {
+  CUamH_acGmQ: [[624, 41.9, 51], [626.9, 41.9, 51], [635.3, 42.5, 42], [639.4, 42.5, 45],
+    [647.4, 42.5, 42], [655.3, 43.4, 44], [663.4, 42.8, 46], [671.4, 41.9, 46], [679.3, 42.8, 47], [687.3, 41.3, 49],
+    [695.3, 42.5, 47], [703.4, 40.5, 49], [711.4, 42.5, 47.5], [719.3, 41.9, 44], [727.3, 42.8, 41], [735.3, 41.3, 44],
+    [743.3, 42.8, 42], [751.3, 42.2, 41], [759.4, 42.8, 41], [767.3, 42.5, 40], [773.3, 41.9, 47], [776, 41.9, 47]],
+};
+let track = null;            // TL을 읽은 뒤 정해짐
+function headAt(t) {
+  if (!track || t === null || t === undefined) return { x: 42.5, y: 44 };
+  if (t <= track[0][0]) return { x: track[0][1], y: track[0][2] };
+  for (let i = 1; i < track.length; i++) {
+    if (t <= track[i][0]) {
+      const [t0, x0, y0] = track[i - 1], [t1, x1, y1] = track[i], f = (t - t0) / (t1 - t0);
+      return { x: x0 + (x1 - x0) * f, y: y0 + (y1 - y0) * f };
+    }
+  }
+  const l = track[track.length - 1]; return { x: l[1], y: l[2] };
+}
+// 사용자가 드래그로 맞춘 값은 '머리 기준 오프셋'으로 저장 (따라가면서도 맞춘 위치 유지)
+const POS_KEY = "stage_headset_off_v3";
+let pos = JSON.parse(localStorage.getItem(POS_KEY) || '{"dx":0,"dy":1.5,"w":8.5}');
+let curT = null, smooth = null;
 function placeHeadset() {
-  const h = $("headset");
-  h.style.left = pos.x + "%"; h.style.top = pos.y + "%"; h.style.width = pos.w + "%";
+  const h = $("headset"), hd = headAt(curT);
+  const target = { x: hd.x + pos.dx, y: hd.y + pos.dy };
+  // 화면 갱신마다 살짝 부드럽게 (갑자기 튀지 않게)
+  smooth = smooth ? { x: smooth.x + (target.x - smooth.x) * .25, y: smooth.y + (target.y - smooth.y) * .25 } : target;
+  h.style.left = smooth.x + "%"; h.style.top = smooth.y + "%"; h.style.width = pos.w + "%";
 }
 placeHeadset();
 $("editBtn").onclick = () => {
@@ -221,9 +246,10 @@ $("overlay").addEventListener("pointerdown", (e) => {
   if (!$("overlay").classList.contains("edit")) return;
   const r = $("overlay").getBoundingClientRect();
   const move = (ev) => {
-    pos.x = Math.min(95, Math.max(5, (ev.clientX - r.left) / r.width * 100));
-    pos.y = Math.min(95, Math.max(5, (ev.clientY - r.top) / r.height * 100));
-    placeHeadset();
+    const hd = headAt(curT);
+    pos.dx = Math.min(95, Math.max(5, (ev.clientX - r.left) / r.width * 100)) - hd.x;
+    pos.dy = Math.min(95, Math.max(5, (ev.clientY - r.top) / r.height * 100)) - hd.y;
+    smooth = null; placeHeadset();
   };
   move(e);
   const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up);
@@ -348,6 +374,11 @@ function tickAt(t) {
   return k >= 0 && t - a[k].t < 1.0 ? a[k] : null;
 }
 function loopReplay() {
+  if (player && player.getCurrentTime) {
+    const nt = player.getCurrentTime();
+    if (curT !== null && Math.abs(nt - curT) > 2) smooth = null;   // 건너뛰면 바로 이동
+    curT = nt; placeHeadset();
+  }
   if (mode === "replay" && player && player.getCurrentTime) {
     const t = player.getCurrentTime();
     if (Math.abs(t - lastT) > 2) resetHistory();      // 건너뛰기·되감기
@@ -427,6 +458,7 @@ fetch("demo_timeline.json").then((r) => r.json()).then((tl) => {
 }).catch(() => { $("hint").textContent = "demo_timeline.json을 불러오지 못했어요. demo/server.py로 열었는지 확인하세요."; });
 
 window.onYouTubeIframeAPIReady = () => {
+  track = HEAD_TRACK[TL.meta.video] || null;
   player = new YT.Player("player", {
     videoId: TL.meta.video,
     playerVars: { start: Math.floor(TL.meta.from), end: Math.ceil(TL.meta.to), rel: 0, playsinline: 1,
