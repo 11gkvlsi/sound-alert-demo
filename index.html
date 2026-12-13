@@ -98,6 +98,17 @@
             transition: transform .35s ease; display: flex; gap: 10px; align-items: center; }
   .banner.show { transform: translateY(0); }
   .banner .ic { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-size: 16px; flex: none; }
+  /* 화면 가장자리 불빛: 소리가 오는 쪽 테두리가 은은하게 빛남 (위=앞, 오른쪽=오른쪽, 아래=뒤, 왼쪽=왼쪽) */
+  .edge { position: absolute; inset: 0; border-radius: 32px; overflow: hidden; pointer-events: none; z-index: 5; }
+  .edge i { position: absolute; opacity: 0; transition: opacity .4s ease;
+            animation: epulse var(--spd, 1.2s) ease-in-out infinite alternate; }
+  .edge .eT { left: 0; right: 0; top: 0; height: 30px; background: linear-gradient(to bottom, var(--ec), transparent); }
+  .edge .eB { left: 0; right: 0; bottom: 0; height: 30px; background: linear-gradient(to top, var(--ec), transparent); }
+  .edge .eL { top: 0; bottom: 0; left: 0; width: 22px; background: linear-gradient(to right, var(--ec), transparent); }
+  .edge .eR { top: 0; bottom: 0; right: 0; width: 22px; background: linear-gradient(to left, var(--ec), transparent); }
+  .edge .spot { width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%;
+                background: radial-gradient(circle, var(--ec) 0, transparent 62%); transition: opacity .4s ease, left .35s ease, top .35s ease; }
+  @keyframes epulse { from { filter: brightness(.65); } to { filter: brightness(1.25); } }
   .phone-cap { text-align: center; color: var(--muted); font-size: 12px; margin-top: 10px; }
 </style>
 </head>
@@ -151,6 +162,7 @@
     <div class="phone" id="phone">
       <div class="screen">
         <div class="notch"></div>
+        <div class="edge" id="edge" aria-hidden="true"><i class="eT"></i><i class="eR"></i><i class="eB"></i><i class="eL"></i><i class="spot" id="espot"></i></div>
         <div class="banner" id="banner"><div class="ic" id="bic">!</div><div id="btext"></div></div>
         <div class="status"><span id="clock">9:41</span><span>LTE ▂▄▆ 87%</span></div>
         <div class="app">
@@ -237,8 +249,33 @@ function motorLevels(deg) {
   return v;
 }
 
+// ---------- 방향 → 휴대폰 화면 가장자리 불빛 ----------
+const RGB = { 1: "59,130,246", 2: "245,158,11", 3: "239,68,68" };
+function edgeLight(a) {
+  const e = $("edge"), parts = { T: 0, R: 0, B: 0, L: 0 };
+  let spot = 0;
+  if (a) {
+    e.style.setProperty("--ec", `rgba(${RGB[a.stage]},${{ 1: .55, 2: .75, 3: .9 }[a.stage]})`);
+    e.style.setProperty("--spd", { 1: "1.2s", 2: ".6s", 3: ".3s" }[a.stage]);
+    if (a.direction_deg === null || a.direction_deg === undefined) {
+      parts.T = parts.R = parts.B = parts.L = .45;           // 방향 모름 → 테두리 전체를 약하게
+    } else {
+      const th = a.direction_deg * Math.PI / 180, dx = Math.sin(th), dy = -Math.cos(th);
+      parts.T = Math.max(0, -dy); parts.B = Math.max(0, dy); parts.R = Math.max(0, dx); parts.L = Math.max(0, -dx);
+      // 정확한 방향은 테두리 위 한 점(빛 덩어리)으로
+      const w = e.offsetWidth / 2, h = e.offsetHeight / 2;
+      const k = Math.min(Math.abs(dx) > 1e-6 ? w / Math.abs(dx) : 1e9, Math.abs(dy) > 1e-6 ? h / Math.abs(dy) : 1e9);
+      $("espot").style.left = (w + dx * k) + "px"; $("espot").style.top = (h + dy * k) + "px";
+      spot = 1;
+    }
+  }
+  for (const s of ["T", "R", "B", "L"]) e.querySelector(".e" + s).style.opacity = Math.pow(parts[s], 1.5).toFixed(2);
+  $("espot").style.opacity = spot;
+}
+
 function render(state, t) {
   const a = state && state.alerts && state.alerts.length ? state.alerts[0] : null;
+  edgeLight(a);
   // 휴대폰 메인 카드
   $("hero").className = "hero " + (a ? "s" + a.stage : "");
   if (!a) {
