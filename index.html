@@ -37,10 +37,10 @@
   #headset { position: absolute; width: 16%; transform: translate(-50%, -50%); filter: drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
   .overlay.edit #headset { outline: 2px dashed var(--caution); outline-offset: 6px; }
   .motor { transform-box: fill-box; transform-origin: center; }
-  .motor .glow { opacity: 0; }
-  .motor.on .glow { animation: buzz var(--spd, .5s) ease-in-out infinite; }
-  .motor.on .core { animation: shake var(--spd, .5s) linear infinite; }
-  @keyframes buzz { 0%,100% { opacity: calc(var(--amp, 1) * .35); r: 16; } 50% { opacity: var(--amp, 1); r: 26; } }
+  .motor .glow { opacity: 0; transition: opacity .04s; }
+  /* 실제 밴드와 같은 펄스: JS가 켬/끔(.pulse)을 바꿈 */
+  .motor.pulse .glow { opacity: var(--amp, 1); r: 24; }
+  .motor.pulse .core { animation: shake .06s linear infinite; }
   @keyframes shake { 0%,100% { transform: translate(0,0); } 25% { transform: translate(-1.5px,0); } 75% { transform: translate(1.5px,0); } }
   .caption { position: absolute; left: 14px; bottom: 72px; padding: 8px 12px; border-radius: 10px; font-size: 14px;
              background: rgba(15,17,21,.78); border: 1px solid var(--line); display: none; gap: 8px; align-items: center; }
@@ -81,11 +81,12 @@
   .hero .stg { font-size: 12px; color: var(--muted); } .hero .what { font-size: 24px; font-weight: 800; margin: 2px 0; }
   .hero .where { font-size: 15px; } .hero .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .row2 { display: flex; gap: 10px; align-items: center; }
-  .compass { width: 112px; height: 112px; flex: none; }
-  .compass circle.ring { fill: none; stroke: var(--line); stroke-width: 2; }
-  .compass text { fill: var(--muted); font-size: 11px; text-anchor: middle; dominant-baseline: middle; }
-  .compass .arrow { transition: transform .3s; transform-origin: 56px 56px; }
-  .vib { flex: 1; font-size: 12px; color: var(--muted); }
+  .lr { display: flex; gap: 6px; }
+  .lr div { flex: 1; text-align: center; padding: 12px 0; border-radius: 12px; background: #161a22; border: 1px solid var(--line);
+            font-size: 14px; font-weight: 800; color: var(--muted); transition: all .25s; }
+  .lr div.on { color: #111; }
+  .lr .mid { flex: .75; font-size: 11px; font-weight: 600; padding-top: 14px; }
+  .vib { font-size: 12px; color: var(--muted); }
   .vib .dots { display: flex; gap: 6px; margin-top: 6px; }
   .vib .d { flex: 1; text-align: center; padding: 6px 0; border-radius: 8px; background: #161a22; border: 1px solid var(--line);
             font-size: 11px; color: var(--muted); transition: all .2s; }
@@ -98,18 +99,28 @@
             transition: transform .35s ease; display: flex; gap: 10px; align-items: center; }
   .banner.show { transform: translateY(0); }
   .banner .ic { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-size: 16px; flex: none; }
-  /* 화면 가장자리 불빛: 소리가 오는 쪽 테두리가 은은하게 빛남 (위=앞, 오른쪽=오른쪽, 아래=뒤, 왼쪽=왼쪽) */
+  /* 화면 가장자리 불빛: 마이크 2개라 좌·우만 (가운데·모름 → 양쪽 절반 밝기) */
   .edge { position: absolute; inset: 0; border-radius: 32px; overflow: hidden; pointer-events: none; z-index: 5; }
-  .edge i { position: absolute; opacity: 0; transition: opacity .4s ease;
-            animation: epulse var(--spd, 1.2s) ease-in-out infinite alternate; }
-  .edge .eT { left: 0; right: 0; top: 0; height: 30px; background: linear-gradient(to bottom, var(--ec), transparent); }
-  .edge .eB { left: 0; right: 0; bottom: 0; height: 30px; background: linear-gradient(to top, var(--ec), transparent); }
-  .edge .eL { top: 0; bottom: 0; left: 0; width: 22px; background: linear-gradient(to right, var(--ec), transparent); }
-  .edge .eR { top: 0; bottom: 0; right: 0; width: 22px; background: linear-gradient(to left, var(--ec), transparent); }
-  .edge .spot { width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%;
-                background: radial-gradient(circle, var(--ec) 0, transparent 62%); transition: opacity .4s ease, left .35s ease, top .35s ease; }
+  .edge i { position: absolute; top: 0; bottom: 0; width: 46px; opacity: 0; transition: opacity .3s ease; }
+  .edge i.pulse { animation: epulse var(--spd, 1.2s) ease-in-out infinite alternate; }
+  .edge .eL { left: 0; background: linear-gradient(to right, var(--ec), transparent); }
+  .edge .eR { right: 0; background: linear-gradient(to left, var(--ec), transparent); }
   @keyframes epulse { from { filter: brightness(.65); } to { filter: brightness(1.25); } }
   .phone-cap { text-align: center; color: var(--muted); font-size: 12px; margin-top: 10px; }
+  /* 움직임: 다가옴 / 멀어짐 (차량·사이렌) */
+  .mv { display: inline-flex; align-items: center; margin-top: 8px; padding: 4px 10px; border-radius: 999px;
+        font-size: 12.5px; font-weight: 800; background: #222733; color: var(--muted); }
+  .mv.hide { display: none; }
+  .mv.approach { background: rgba(239,68,68,.22); color: #fca5a5; animation: mvp .6s ease-in-out infinite alternate; }
+  .mv.recede { background: rgba(34,197,94,.2); color: #86efac; }
+  .mv.steady { color: #cbd5e1; }
+  @keyframes mvp { from { transform: scale(1); } to { transform: scale(1.06); } }
+  .hero.passed { background: rgba(34,197,94,.12); border-color: #22c55e; }
+  .graph { background: #161a22; border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; }
+  .graph .gh { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .graph canvas { width: 100%; height: 48px; display: block; }
+  .caption .mvc { font-weight: 800; }
+  @media (prefers-reduced-motion: reduce) { .mv.approach { animation: none; } }
 </style>
 </head>
 <body>
@@ -143,12 +154,9 @@
           <!-- 귀 쪽 골전도 패드 -->
           <rect x="18" y="22" width="30" height="40" rx="12" fill="#e5e7eb" stroke="#111827" stroke-width="2.5"/>
           <rect x="152" y="22" width="30" height="40" rx="12" fill="#e5e7eb" stroke="#111827" stroke-width="2.5"/>
-          <!-- 뒷목 모듈 (마이크·Pi 연결부) -->
-          <rect x="80" y="116" width="40" height="24" rx="8" fill="#e5e7eb" stroke="#111827" stroke-width="2.5"/>
-          <!-- 진동 모터 3개 -->
+          <!-- 진동 모터 2개 (왼귀·오른귀) — 실제 밴드와 같음 -->
           <g class="motor" id="mL"><circle class="glow" cx="33" cy="42" r="15" fill="#f59e0b"/><circle class="core" cx="33" cy="42" r="6" fill="#374151"/></g>
           <g class="motor" id="mR"><circle class="glow" cx="167" cy="42" r="15" fill="#f59e0b"/><circle class="core" cx="167" cy="42" r="6" fill="#374151"/></g>
-          <g class="motor" id="mB"><circle class="glow" cx="100" cy="128" r="15" fill="#f59e0b"/><circle class="core" cx="100" cy="128" r="6" fill="#374151"/></g>
         </svg>
       </div>
       <div class="caption" id="caption"></div>
@@ -162,7 +170,7 @@
     <div class="phone" id="phone">
       <div class="screen">
         <div class="notch"></div>
-        <div class="edge" id="edge" aria-hidden="true"><i class="eT"></i><i class="eR"></i><i class="eB"></i><i class="eL"></i><i class="spot" id="espot"></i></div>
+        <div class="edge" id="edge" aria-hidden="true"><i class="eL" id="eL"></i><i class="eR" id="eR"></i></div>
         <div class="banner" id="banner"><div class="ic" id="bic">!</div><div id="btext"></div></div>
         <div class="status"><span id="clock">9:41</span><span>LTE ▂▄▆ 87%</span></div>
         <div class="app">
@@ -172,18 +180,13 @@
             <div class="what" id="what">조용함</div>
             <div class="where" id="where">&nbsp;</div>
             <div class="meta" id="meta">&nbsp;</div>
+            <div class="mv hide" id="mv"></div>
           </div>
-          <div class="row2">
-            <svg class="compass" viewBox="0 0 112 112">
-              <circle class="ring" cx="56" cy="56" r="50"/>
-              <text x="56" y="14">앞</text><text x="100" y="56">오</text><text x="56" y="99">뒤</text><text x="12" y="56">왼</text>
-              <circle cx="56" cy="56" r="5" fill="#8b93a5"/>
-              <g class="arrow" id="arrow" visibility="hidden"><path d="M56 12 L66 38 L56 33 L46 38 Z" fill="#e8eaf0" id="arrowp"/></g>
-            </svg>
-            <div class="vib">밴드 진동
-              <div class="dots"><div class="d" id="vL">왼귀</div><div class="d" id="vB">뒷목</div><div class="d" id="vR">오른귀</div></div>
-              <div id="vtext" style="margin-top:6px">&nbsp;</div>
-            </div>
+          <div class="graph"><div class="gh"><span>소리 크기 변화 (최근 8초)</span><span id="gtext"></span></div><canvas id="graph"></canvas></div>
+          <div class="lr"><div id="dL">◀ 왼쪽</div><div class="mid" id="dM">가운데</div><div id="dR">오른쪽 ▶</div></div>
+          <div class="vib">밴드 진동
+            <div class="dots"><div class="d" id="vL">왼귀</div><div class="d" id="vR">오른귀</div></div>
+            <div id="vtext" style="margin-top:6px">&nbsp;</div>
           </div>
           <div class="hist" id="hist"></div>
         </div>
@@ -194,9 +197,9 @@
 </main>
 
 <script>
-const KO = { horn: "경적", siren: "사이렌", motorcycle: "차량(오토바이)", car: "자동차", bicycle_bell: "자전거 벨",
+const KO = { horn: "경적", siren: "사이렌", motorcycle: "차량(오토바이)", car: "자동차", bicycle_bell: "자전거 벨", reverse_beep: "후진 차량",
              speech: "말소리", music: "음악", construction: "공사", rail_air: "기차·항공", alarm_bell: "알람", ambient: "주변 소음" };
-const ICON = { horn: "📯", siren: "🚨", motorcycle: "🏍️", car: "🚗", bicycle_bell: "🚲" };
+const ICON = { horn: "📯", siren: "🚨", motorcycle: "🏍️", car: "🚗", bicycle_bell: "🚲", reverse_beep: "🚚" };
 const COLOR = { 1: "#3b82f6", 2: "#f59e0b", 3: "#ef4444" };
 const STAGE = { 1: "감지", 2: "주의", 3: "위험" };
 const $ = (id) => document.getElementById(id);
@@ -263,109 +266,199 @@ $("overlay").addEventListener("wheel", (e) => {
   placeHeadset(); localStorage.setItem(POS_KEY, JSON.stringify(pos));
 }, { passive: false });
 
-// ---------- 방향 → 모터 3개 세기 ----------
-// 각도: 0 앞, 90 오른쪽, 180 뒤, 270 왼쪽. 앞에서 오는 소리는 양쪽 귀를 약하게 함께.
-function motorLevels(deg) {
-  if (deg === null || deg === undefined) return { L: .6, R: .6, B: .6 };
-  const th = deg * Math.PI / 180, s = Math.sin(th), c = Math.cos(th);
-  const v = { L: Math.max(0, -s), R: Math.max(0, s), B: Math.max(0, -c) };
-  if (c > 0) { v.L += .35 * c; v.R += .35 * c; }
-  const m = Math.max(v.L, v.R, v.B) || 1;
-  for (const k in v) v[k] = v[k] / m;
-  return v;
+// ---------- 진동: 실제 밴드(sound_ai/motors.py)와 같은 규칙 ----------
+// 단계 = 진동 횟수, 끝에 0.9초 쉼(그동안 마이크가 들음). 방향: 30~150° 오른쪽, 210~330° 왼쪽, 그 밖·모름 → 양쪽
+const GAP = 0.9;
+const PATTERNS = {
+  1: [[[0.25, 1], [GAP, 0]], 0.6],
+  2: [[[0.15, 1], [0.1, 0], [0.15, 1], [GAP, 0]], 0.8],
+  3: [[[0.12, 1], [0.06, 0], [0.12, 1], [0.06, 0], [0.12, 1], [GAP, 0]], 1.0],
+};
+function sideOf(deg) {
+  if (deg === null || deg === undefined) return "both";
+  const d = ((deg % 360) + 360) % 360;
+  return d >= 30 && d <= 150 ? "R" : d >= 210 && d <= 330 ? "L" : "both";
 }
+function patternOn(stage, t) {
+  const segs = PATTERNS[stage][0], tot = segs.reduce((s, x) => s + x[0], 0);
+  t %= tot;
+  for (const [d, on] of segs) { if (t < d) return !!on; t -= d; }
+  return false;
+}
+let vib = { stage: 0, side: "both", t0: 0 };
+function setVibration(a) {
+  const stage = a ? a.stage : 0, side = a ? sideOf(a.direction_deg) : "both";
+  if (stage !== vib.stage || side !== vib.side) vib = { stage, side, t0: performance.now() };  // 바뀌면 처음부터
+}
+function vibLoop() {
+  const on = vib.stage > 0 && patternOn(vib.stage, (performance.now() - vib.t0) / 1000);
+  const duty = vib.stage ? PATTERNS[vib.stage][1] : 0;
+  for (const k of ["L", "R"]) {
+    const act = vib.stage > 0 && (vib.side === k || vib.side === "both");
+    const g = $("m" + k);
+    g.classList.toggle("pulse", act && on);
+    g.style.setProperty("--amp", duty);
+    g.querySelector(".glow").setAttribute("fill", COLOR[vib.stage] || "#f59e0b");
+    const d = $("v" + k);
+    d.classList.toggle("on", act);
+    d.style.background = act ? COLOR[vib.stage] : "";
+    d.style.opacity = act ? (on ? 1 : .45) : 1;
+  }
+}
+setInterval(vibLoop, 20);   // 실제 밴드 진동 스레드와 같은 20 ms 간격
 
 // ---------- 방향 → 휴대폰 화면 가장자리 불빛 ----------
 const RGB = { 1: "59,130,246", 2: "245,158,11", 3: "239,68,68" };
+const SIDE_KO = { L: "왼쪽", R: "오른쪽", both: "가운데" };
+const sideTxt = (x) => SIDE_KO[sideOf(x.direction_deg)];
 function edgeLight(a) {
-  const e = $("edge"), parts = { T: 0, R: 0, B: 0, L: 0 };
-  let spot = 0;
+  const e = $("edge"), side = a ? sideOf(a.direction_deg) : null;
   if (a) {
-    e.style.setProperty("--ec", `rgba(${RGB[a.stage]},${{ 1: .55, 2: .75, 3: .9 }[a.stage]})`);
+    e.style.setProperty("--ec", `rgba(${RGB[a.stage]},${{ 1: .6, 2: .8, 3: .95 }[a.stage]})`);
     e.style.setProperty("--spd", { 1: "1.2s", 2: ".6s", 3: ".3s" }[a.stage]);
-    if (a.direction_deg === null || a.direction_deg === undefined) {
-      parts.T = parts.R = parts.B = parts.L = .45;           // 방향 모름 → 테두리 전체를 약하게
-    } else {
-      const th = a.direction_deg * Math.PI / 180, dx = Math.sin(th), dy = -Math.cos(th);
-      parts.T = Math.max(0, -dy); parts.B = Math.max(0, dy); parts.R = Math.max(0, dx); parts.L = Math.max(0, -dx);
-      // 정확한 방향은 테두리 위 한 점(빛 덩어리)으로
-      const w = e.offsetWidth / 2, h = e.offsetHeight / 2;
-      const k = Math.min(Math.abs(dx) > 1e-6 ? w / Math.abs(dx) : 1e9, Math.abs(dy) > 1e-6 ? h / Math.abs(dy) : 1e9);
-      $("espot").style.left = (w + dx * k) + "px"; $("espot").style.top = (h + dy * k) + "px";
-      spot = 1;
-    }
   }
-  for (const s of ["T", "R", "B", "L"]) e.querySelector(".e" + s).style.opacity = Math.pow(parts[s], 1.5).toFixed(2);
-  $("espot").style.opacity = spot;
+  for (const k of ["L", "R"]) {
+    const op = !a ? 0 : side === k ? 1 : side === "both" ? .5 : 0;
+    $("e" + k).style.opacity = op; $("e" + k).classList.toggle("pulse", op > 0);
+  }
+  for (const [id, k] of [["dL", "L"], ["dR", "R"], ["dM", "both"]]) {
+    const on = side === k;
+    $(id).classList.toggle("on", on); $(id).style.background = on ? COLOR[a.stage] : "";
+  }
 }
+
+// ---------- 움직임 (다가옴 / 멀어짐) ----------
+// 실시간 모드는 서버(sound_ai/alerts.py)가 보낸 trend를 그대로 씀.
+// 재생 모드 타임라인(12-13 녹화)에는 trend가 없어서, 같은 규칙으로 여기서 계산:
+//  차량: 최근 1.5초·0.75초 음량 기울기가 둘 다 양수 → 다가옴, 1.5초 기울기 ≤ -1.5 dB/s → 멀어짐
+//  사이렌: 최근 4초의 앞·뒤 절반이 모두 +0.9 dB/s 이상 → 다가옴, 4초 기울기 ≤ -0.9 → 멀어짐
+const MOVE_CLS = { car: 1, motorcycle: 1, siren: 1 };
+const MV = { approach: "▲ 다가오는 중", recede: "▼ 멀어지는 중", steady: "― 거리 그대로" };
+function slope(ys) {           // dB/s, 틱 간격 0.25초
+  const n = ys.length; if (n < 3) return null;
+  let sx = 0, sy = 0, sxx = 0, sxy = 0;
+  ys.forEach((y, i) => { const x = i * 0.25; sx += x; sy += y; sxx += x * x; sxy += x * y; });
+  return (n * sxy - sx * sy) / (n * sxx - sx * sx);
+}
+function annotateTrend(ticks) {
+  const lv = ticks.map((k) => k.lvl);
+  ticks.forEach((k, i) => {
+    for (const x of k.alerts) {
+      if (!MOVE_CLS[x.cls] || x.trend !== undefined) continue;
+      if (x.cls === "siren") {
+        if (i < 15) { x.trend = null; continue; }
+        const y = lv.slice(i - 15, i + 1), s = slope(y), s1 = slope(y.slice(0, 8)), s2 = slope(y.slice(8));
+        x.slope_dbps = s; x.trend = Math.min(s1, s2) >= 0.9 ? "approach" : s <= -0.9 ? "recede" : "steady";
+      } else {
+        if (i < 5) { x.trend = null; continue; }
+        const sf = slope(lv.slice(i - 5, i + 1)), sh = slope(lv.slice(i - 2, i + 1));
+        x.slope_dbps = sf; x.trend = sf > 0 && sh > 0 ? "approach" : sf <= -1.5 ? "recede" : "steady";
+      }
+    }
+  });
+}
+function showMove(a) {
+  const el = $("mv"), tr = a && a.trend;
+  if (!tr) { el.className = "mv hide"; return; }
+  el.className = "mv " + tr;
+  const s = a.slope_dbps;
+  el.textContent = MV[tr] + (s !== null && s !== undefined ? `  ${s > 0 ? "+" : ""}${s.toFixed(1)} dB/초` : "");
+}
+const G = [];   // 최근 8초 소리 크기 {lv, trend}
+function drawGraph() {
+  const c = $("graph"), w = c.clientWidth, h = c.clientHeight, dpr = devicePixelRatio || 1;
+  if (!w) return;
+  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  if (G.length < 2) return;
+  const vals = G.map((p) => p.lv), lo = Math.min(...vals) - 2, span = Math.max(Math.max(...vals) + 2 - lo, 10);
+  const x = (i) => (i + 32 - G.length) / 31 * (w - 4) + 2, y = (v) => h - 3 - (v - lo) / span * (h - 6);
+  g.lineWidth = 2.5; g.lineCap = "round";
+  for (let i = 1; i < G.length; i++) {
+    const tr = G[i].trend;
+    g.strokeStyle = tr === "approach" ? "#ef4444" : tr === "recede" ? "#22c55e" : "#64748b";
+    g.beginPath(); g.moveTo(x(i - 1), y(G[i - 1].lv)); g.lineTo(x(i), y(G[i].lv)); g.stroke();
+  }
+}
+let passed = null, lastGraphT = null;   // passed: 멀어지다 끝난 알림 → 3초 동안 '지나감'
 
 function render(state, t) {
   const a = state && state.alerts && state.alerts.length ? state.alerts[0] : null;
   edgeLight(a);
+  showMove(a);
+  // 소리 크기 그래프 (틱마다 한 점; 재생 모드는 같은 틱이 여러 번 그려지므로 시각이 바뀔 때만)
+  const lvl = state ? (state.lvl ?? state.level_db) : undefined;
+  const tk = state && state.t !== undefined ? state.t : Date.now();
+  if (lvl !== undefined && tk !== lastGraphT) {
+    lastGraphT = tk; G.push({ lv: lvl, trend: a ? a.trend : null }); if (G.length > 32) G.shift();
+    drawGraph();
+    $("gtext").textContent = a && a.trend ? MV[a.trend].slice(2) : "";
+  }
+  // 멀어지다 끝난 알림 → '지나감' (기록에도 남김). 화면을 그리기 전에 판단해야 같은 틱에 바로 표시됨
+  const now = Date.now(), cur = {};
+  for (const x of (state && state.alerts) || []) cur[x.cls] = x;
+  for (const [c, x] of Object.entries(prev)) {
+    if (!cur[c] && x.trend === "recede") {
+      passed = { x, at: now };
+      hist.unshift({ t, x: Object.assign({}, x, { passed: true }) }); hist = hist.slice(0, 4); drawHist();
+    }
+  }
   // 휴대폰 메인 카드
   $("hero").className = "hero " + (a ? "s" + a.stage : "");
-  if (!a) {
+  if (!a && passed && now - passed.at < 3000) {
+    $("hero").className = "hero passed";
+    $("stg").textContent = "지나감";
+    $("what").textContent = "✓ " + (ICON[passed.x.cls] || "") + " " + (KO[passed.x.cls] || passed.x.label);
+    $("where").textContent = sideTxt(passed.x) + "에서 멀어졌어요";
+    $("meta").innerHTML = "&nbsp;";
+    $("mv").className = "mv recede"; $("mv").textContent = MV.recede;
+  } else if (!a) {
     $("stg").textContent = "대기"; $("what").textContent = "조용함";
     $("where").innerHTML = "&nbsp;";
     $("meta").textContent = state ? `주변 ${Math.round(state.lvl || state.level_db || 0)} dB` : " ";
-    $("arrow").setAttribute("visibility", "hidden");
   } else {
-    $("stg").textContent = STAGE[a.stage] + (a.approach_dbps ? " · 접근 중" : "");
+    $("stg").textContent = STAGE[a.stage];
     $("what").textContent = (ICON[a.cls] || "") + " " + (KO[a.cls] || a.label);
-    $("where").textContent = a.sector ? a.sector + "에서" : "방향 모름";
+    $("where").textContent = sideTxt(a) + "에서";
     $("meta").textContent = `${Math.round(a.level_db)} dB · 확신 ${Math.round(a.prob * 100)}%`;
-    if (a.direction_deg !== null) {
-      $("arrow").setAttribute("visibility", "visible");
-      $("arrow").style.transform = `rotate(${a.direction_deg}deg)`;
-      $("arrowp").setAttribute("fill", COLOR[a.stage]);
-    } else $("arrow").setAttribute("visibility", "hidden");
   }
   // 밴드 진동 (영상 위 + 휴대폰)
-  const lv = a ? motorLevels(a.direction_deg) : { L: 0, R: 0, B: 0 };
-  const spd = a ? { 1: "1s", 2: ".5s", 3: ".22s" }[a.stage] : "1s";
-  const names = { L: "왼귀", R: "오른귀", B: "뒷목" };
-  const onNames = [];
-  for (const k of ["L", "R", "B"]) {
-    const g = $("m" + k), on = lv[k] > .25;
-    g.classList.toggle("on", on);
-    g.style.setProperty("--spd", spd); g.style.setProperty("--amp", lv[k].toFixed(2));
-    g.querySelector(".glow").setAttribute("fill", a ? COLOR[a.stage] : "#f59e0b");
-    const d = $("v" + k);
-    d.classList.toggle("on", on);
-    d.style.background = on ? COLOR[a.stage] : ""; d.style.opacity = on ? (.45 + .55 * lv[k]) : 1;
-    if (on) onNames.push(names[k]);
-  }
-  $("vtext").textContent = a ? `${onNames.join("·")} ${{ 1: "약하게", 2: "보통으로", 3: "빠르고 강하게" }[a.stage]}` : " ";
+  setVibration(a);
+  const side = a ? sideOf(a.direction_deg) : null;
+  $("vtext").textContent = a ? `${{ L: "왼귀", R: "오른귀", both: "양쪽" }[side]} · ${a.stage}번씩 반복 (세기 ${Math.round(PATTERNS[a.stage][1] * 100)}%)` : " ";
   // 영상 위 자막
   if (a) {
     $("caption").className = "caption show";
     $("caption").innerHTML = `<span class="badge b${a.stage}">${STAGE[a.stage]}</span><b>${KO[a.cls] || a.label}</b>` +
-      `<span>${a.sector || ""}</span><span style="color:var(--muted)">${Math.round(a.level_db)} dB</span>`;
+      `<span>${sideTxt(a)}</span>` +
+      (a.trend === "approach" ? `<span class="mvc" style="color:#fca5a5">▲ 다가옴</span>` : a.trend === "recede" ? `<span class="mvc" style="color:#86efac">▼ 멀어짐</span>` : "") +
+      `<span style="color:var(--muted)">${Math.round(a.level_db)} dB</span>`;
   } else $("caption").className = "caption";
   // 새 알림 / 단계 상승 → 배너·흔들림·기록
-  const cur = {};
-  for (const x of (state && state.alerts) || []) cur[x.cls] = x;
   for (const [c, x] of Object.entries(cur)) {
     if (!prev[c] || x.stage > prev[c].stage) notify(x, t);
   }
   prev = cur;
+}
+function drawHist() {
+  $("hist").innerHTML = hist.map((h) =>
+    `<div><span><b>${KO[h.x.cls] || h.x.label}</b> · ${h.x.passed ? "지나감 ▼" : STAGE[h.x.stage] + (h.x.trend === "approach" ? " ▲" : "")}</span><span>${sideTxt(h.x)} ${h.t !== null && h.t !== undefined ? mmss(h.t) : ""}</span></div>`).join("");
 }
 
 let bannerTimer = null;
 function notify(x, t) {
   $("bic").textContent = ICON[x.cls] || "!";
   $("bic").style.background = COLOR[x.stage];
-  $("btext").innerHTML = `<b>${STAGE[x.stage]}: ${KO[x.cls] || x.label}</b><br>${x.sector ? x.sector + "에서 " : ""}${Math.round(x.level_db)} dB`;
+  $("btext").innerHTML = `<b>${STAGE[x.stage]}: ${KO[x.cls] || x.label}</b><br>${sideTxt(x)}에서 ${Math.round(x.level_db)} dB`;
   $("banner").classList.add("show");
   clearTimeout(bannerTimer); bannerTimer = setTimeout(() => $("banner").classList.remove("show"), 2200);
   const p = $("phone"); p.className = "phone"; void p.offsetWidth; p.classList.add("shake" + x.stage);
   if (navigator.vibrate) navigator.vibrate({ 1: [80], 2: [120, 80, 120], 3: [200, 60, 200, 60, 200] }[x.stage]);
   hist.unshift({ t, x }); hist = hist.slice(0, 4);
-  $("hist").innerHTML = hist.map((h) =>
-    `<div><span><b>${KO[h.x.cls] || h.x.label}</b> · ${STAGE[h.x.stage]}</span><span>${h.x.sector || ""} ${h.t !== null ? mmss(h.t) : ""}</span></div>`).join("");
+  drawHist();
 }
 
-function resetHistory() { prev = {}; hist = []; $("hist").innerHTML = ""; }
+function resetHistory() { prev = {}; hist = []; passed = null; G.length = 0; lastGraphT = null; drawGraph(); $("hist").innerHTML = ""; }
 
 // ---------- 재생 모드: 미리 분석한 타임라인을 영상 시각에 맞춰 ----------
 function tickAt(t) {
@@ -403,7 +496,7 @@ function buildTimeline() {
         m.className = "mk"; m.style.left = ((k.t - from) / (to - from) * 100) + "%";
         m.style.background = COLOR[x.stage];
         m.innerHTML = `<span>${(ICON[c] || "")}</span>`;
-        m.title = `${mmss(k.t)} ${KO[c]} ${STAGE[x.stage]} ${x.sector || ""}`;
+        m.title = `${mmss(k.t)} ${KO[c]} ${STAGE[x.stage]} ${sideTxt(x)}`;
         tl.appendChild(m);
       }
     }
@@ -451,7 +544,7 @@ $("url").textContent = location.host ? location.href.split("#")[0] : "";
 
 // ---------- 시작 ----------
 fetch("demo_timeline.json").then((r) => r.json()).then((tl) => {
-  TL = tl; buildTimeline(); setMode("replay"); showCredit();
+  TL = tl; annotateTrend(TL.ticks); buildTimeline(); setMode("replay"); showCredit();
   const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api";
   s.onerror = () => { $("hint").textContent = "유튜브를 불러오지 못했어요 (인터넷 연결 확인)."; };
   document.head.appendChild(s);
